@@ -125,7 +125,7 @@ echo | openssl s_client -connect 192.168.1.254:8006 -servername 192.168.1.254 2>
   | openssl x509 -noout -fingerprint -sha256
 ```
 
-Put the hex digest (colons optional) in `connectors.proxmox.tls.fingerprint_sha256`. For a quick lab setup you can set `tls.insecure: true` instead.
+Put the hex digest (colons optional) in `connectors.proxmox.tls.fingerprint_sha256`. Fingerprint pinning trusts the presented Proxmox leaf certificate, including the usual `CA:FALSE` node cert. For a quick lab setup you can set `tls.insecure: true` instead.
 
 ## Connector notes
 

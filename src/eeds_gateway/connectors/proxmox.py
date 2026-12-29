@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import ssl
 from typing import Any
 from urllib.parse import urlparse
@@ -12,19 +11,7 @@ import httpx
 from eeds_gateway.config import ProxmoxConfig, env_secret
 from eeds_gateway.connectors.base import Connector, ConnectorError, ToolParam, ToolSpec
 from eeds_gateway.risk import RiskTier
-
-
-def _normalize_fingerprint(value: str) -> str:
-    return value.replace(":", "").replace(" ", "").lower()
-
-
-def fetch_peer_fingerprint(host: str, port: int, timeout: float) -> tuple[str, bytes]:
-    context = ssl._create_unverified_context()
-    with ssl.create_connection((host, port), timeout=timeout) as sock:
-        with context.wrap_socket(sock, server_hostname=host) as ssock:
-            der = ssock.getpeercert(binary_form=True) or b""
-    digest = hashlib.sha256(der).hexdigest()
-    return digest, der
+from eeds_gateway.tls import client_verify_config
 
 
 class ProxmoxConnector(Connector):
@@ -337,24 +324,22 @@ class ProxmoxConnector(Connector):
 
     def _client_verify(self) -> Any:
         tls = self.config.tls
-        if tls.insecure:
-            return False
-        if tls.ca_cert:
-            return tls.ca_cert
-        if tls.fingerprint_sha256:
-            parsed = urlparse(self.config.url)
-            host = parsed.hostname or ""
-            port = parsed.port or (443 if parsed.scheme == "https" else 80)
-            digest, der = fetch_peer_fingerprint(host, port, self.config.timeout_seconds)
-            expected = _normalize_fingerprint(tls.fingerprint_sha256)
-            if digest != expected:
-                raise ConnectorError("Proxmox TLS fingerprint mismatch")
-            pem = ssl.DER_cert_to_PEM_cert(der)
-            context = ssl.create_default_context()
-            context.check_hostname = False
-            context.load_verify_locations(cadata=pem)
-            return context
-        return True
+        parsed = urlparse(self.config.url)
+        host = parsed.hostname or ""
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        try:
+            return client_verify_config(
+                insecure=tls.insecure,
+                ca_cert=tls.ca_cert,
+                fingerprint_sha256=tls.fingerprint_sha256,
+                host=host,
+                port=port,
+                timeout=self.config.timeout_seconds,
+            )
+        except ssl.SSLCertVerificationError as exc:
+            raise ConnectorError("Proxmox TLS fingerprint mismatch") from exc
+        except OSError as exc:
+            raise ConnectorError(f"Proxmox TLS handshake failed: {type(exc).__name__}") from exc
 
     async def _get(self, path: str) -> Any:
         return await self._request("GET", path)
