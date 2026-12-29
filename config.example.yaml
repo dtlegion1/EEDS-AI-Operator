@@ -1,0 +1,104 @@
+# EEDS Operator Gateway — example configuration.
+# Copy to config.yaml and enable only the connectors you have credentials for.
+# Secrets stay in environment variables; this file should not contain passwords.
+
+server:
+  host: 0.0.0.0
+  port: 8710
+  # Host headers the MCP transport will accept. Include LAN, Tailscale, and hostname.
+  public_hosts:
+    - localhost
+    - 127.0.0.1
+    - 192.168.1.148
+    - 100.81.213.66
+    - eeds-docker
+  disable_dns_rebinding_protection: false
+  # Used in Slack Approve/Deny URL buttons. LAN or Tailscale URL of this gateway.
+  public_url: "http://192.168.1.148:8710"
+
+security:
+  approval_ttl_seconds: 900
+  rate_limit_per_minute: 60
+  request_timeout_seconds: 15
+  max_request_bytes: 1048576
+
+audit:
+  path: /data/audit.jsonl
+  recent_limit: 200
+
+slack:
+  enabled: false
+  webhook_url_env: SLACK_WEBHOOK_URL
+  bot_token_env: SLACK_BOT_TOKEN
+  channel_id_env: SLACK_CHANNEL_ID
+  channel_id: ""
+
+connectors:
+  proxmox:
+    enabled: false
+    url: https://192.168.1.254:8006
+    node: eeds-server
+    token_id_env: PROXMOX_TOKEN_ID
+    token_secret_env: PROXMOX_TOKEN_SECRET
+    timeout_seconds: 15
+    tls:
+      # Prefer a pinned CA or SHA-256 fingerprint of the Proxmox certificate.
+      insecure: false
+      ca_cert: ""
+      fingerprint_sha256: ""
+
+  docker:
+    enabled: false
+    # Talk only to docker-socket-proxy, never mount docker.sock into this container.
+    url: http://socket-proxy:2375
+    restart_allowlist:
+      - eeds-gateway
+    log_tail_default: 100
+    log_tail_max: 500
+    timeout_seconds: 15
+
+  obs:
+    enabled: false
+    host: 192.168.1.15
+    port: 4455
+    password_env: OBS_WEBSOCKET_PASSWORD
+    timeout_seconds: 10
+    screenshot_width: 1280
+    screenshot_height: 720
+
+  meshcentral:
+    enabled: false
+    url: ws://meshcentral:8086
+    username_env: MESHCENTRAL_USERNAME
+    password_env: MESHCENTRAL_PASSWORD
+    timeout_seconds: 15
+    tls_insecure: false
+
+  adguard:
+    enabled: false
+    url: http://192.168.1.148
+    username_env: ADGUARD_USERNAME
+    password_env: ADGUARD_PASSWORD
+    timeout_seconds: 10
+    querylog_limit: 100
+
+  http_health:
+    enabled: false
+    timeout_seconds: 8
+    targets:
+      - name: live-listen
+        url: http://192.168.1.148:8095
+      - name: obs-controller
+        url: http://192.168.1.15:8090
+
+  # Test-only connector. Leave disabled in production.
+  mock:
+    enabled: false
+
+  # Future plugins. Enabling a stub in v1 fails closed and registers no tools.
+  x32:
+    enabled: false
+  homeassistant:
+    enabled: false
+  uptimekuma:
+    enabled: false

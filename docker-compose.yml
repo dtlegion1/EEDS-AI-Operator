@@ -1,0 +1,53 @@
+services:
+  gateway:
+    build: .
+    container_name: eeds-gateway
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-8710}:8710"
+    env_file:
+      - .env
+    environment:
+      GATEWAY_CONFIG: /config/config.yaml
+      GATEWAY_AUDIT_PATH: /data/audit.jsonl
+    volumes:
+      - ./config.yaml:/config/config.yaml:ro
+      - gateway-data:/data
+    mem_limit: 512m
+    networks:
+      - eeds
+
+  # Optional. Enable with: docker compose --profile docker up -d
+  # Read-only Docker API plus restart. Never publish port 2375.
+  socket-proxy:
+    profiles: ["docker"]
+    image: lscr.io/linuxserver/socket-proxy:latest
+    container_name: eeds-socket-proxy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /run
+    environment:
+      CONTAINERS: 1
+      ALLOW_LOGS: 1
+      ALLOW_RESTARTS: 1
+      POST: 0
+      AUTH: 0
+      SECRETS: 0
+      EXEC: 0
+      IMAGES: 0
+      VOLUMES: 0
+      NETWORKS: 0
+      BUILD: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - eeds
+    mem_limit: 64m
+
+networks:
+  eeds:
+    name: eeds-gateway
+
+volumes:
+  gateway-data:

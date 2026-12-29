@@ -1,0 +1,46 @@
+# Default container config: every church-system connector is off.
+server:
+  host: 0.0.0.0
+  port: 8710
+  public_hosts:
+    - localhost
+    - 127.0.0.1
+    - 192.168.1.148
+    - 100.81.213.66
+    - eeds-docker
+  disable_dns_rebinding_protection: false
+  public_url: ""
+
+security:
+  approval_ttl_seconds: 900
+  rate_limit_per_minute: 120
+  request_timeout_seconds: 15
+
+audit:
+  path: /data/audit.jsonl
+  recent_limit: 200
+
+slack:
+  enabled: false
+
+connectors:
+  proxmox:
+    enabled: false
+  docker:
+    enabled: false
+  obs:
+    enabled: false
+  meshcentral:
+    enabled: false
+  adguard:
+    enabled: false
+  http_health:
+    enabled: false
+  mock:
+    enabled: false
+  x32:
+    enabled: false
+  homeassistant:
+    enabled: false
+  uptimekuma:
+    enabled: false
